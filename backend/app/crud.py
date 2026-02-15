@@ -1,10 +1,22 @@
 import uuid
 from typing import Any
 
-from sqlmodel import Session, select
+from sqlmodel import Session, col, func, select
 
 from app.core.security import get_password_hash, verify_password
-from app.models import Item, ItemCreate, User, UserCreate, UserUpdate
+from app.models import (
+    Ingredient,
+    Item,
+    ItemCreate,
+    Recipe,
+    RecipeCreate,
+    RecipeIngredient,
+    RecipeInstruction,
+    RecipeUpdate,
+    User,
+    UserCreate,
+    UserUpdate,
+)
 
 
 def create_user(*, session: Session, user_create: UserCreate) -> User:
@@ -66,3 +78,155 @@ def create_item(*, session: Session, item_in: ItemCreate, owner_id: uuid.UUID) -
     session.commit()
     session.refresh(db_item)
     return db_item
+
+
+# ---------------------------------------------------------------------------
+# Ingredient helpers
+# ---------------------------------------------------------------------------
+
+
+def get_or_create_ingredient(*, session: Session, name: str) -> Ingredient:
+    """Return existing ingredient by name (case-insensitive) or create a new one."""
+    normalized = name.strip().lower()
+    statement = select(Ingredient).where(Ingredient.name == normalized)
+    ingredient = session.exec(statement).first()
+    if ingredient:
+        return ingredient
+    ingredient = Ingredient(name=normalized)
+    session.add(ingredient)
+    session.commit()
+    session.refresh(ingredient)
+    return ingredient
+
+
+# ---------------------------------------------------------------------------
+# Recipe CRUD
+# ---------------------------------------------------------------------------
+
+
+def create_recipe(
+    *, session: Session, recipe_in: RecipeCreate, owner_id: uuid.UUID
+) -> Recipe:
+    """Create a recipe with optional nested ingredients and instructions."""
+    # Extract nested data before validating the flat recipe fields
+    ingredients_data = recipe_in.ingredients or []
+    instructions_data = recipe_in.instructions or []
+
+    recipe_dict = recipe_in.model_dump(exclude={"ingredients", "instructions"})
+    recipe = Recipe(**recipe_dict, owner_id=owner_id)
+    session.add(recipe)
+    session.flush()  # get recipe.id without committing
+
+    # Create ingredients
+    for idx, ing_data in enumerate(ingredients_data):
+        ingredient = get_or_create_ingredient(session=session, name=ing_data.ingredient_name)
+        recipe_ingredient = RecipeIngredient(
+            recipe_id=recipe.id,
+            ingredient_id=ingredient.id,
+            quantity=ing_data.quantity,
+            unit=ing_data.unit,
+            notes=ing_data.notes,
+            sequence_order=ing_data.sequence_order if ing_data.sequence_order is not None else idx + 1,
+        )
+        session.add(recipe_ingredient)
+
+    # Create instructions
+    for inst_data in instructions_data:
+        instruction = RecipeInstruction(
+            recipe_id=recipe.id,
+            step_number=inst_data.step_number,
+            instruction_text=inst_data.instruction_text,
+            duration_minutes=inst_data.duration_minutes,
+        )
+        session.add(instruction)
+
+    session.commit()
+    session.refresh(recipe)
+    return recipe
+
+
+def get_recipe(*, session: Session, recipe_id: uuid.UUID) -> Recipe | None:
+    """Get a single recipe by ID."""
+    return session.get(Recipe, recipe_id)
+
+
+def get_recipes_by_owner(
+    *,
+    session: Session,
+    owner_id: uuid.UUID,
+    skip: int = 0,
+    limit: int = 100,
+) -> tuple[list[Recipe], int]:
+    """Return recipes owned by a user with count."""
+    count_statement = (
+        select(func.count())
+        .select_from(Recipe)
+        .where(Recipe.owner_id == owner_id)
+    )
+    count = session.exec(count_statement).one()
+
+    statement = (
+        select(Recipe)
+        .where(Recipe.owner_id == owner_id)
+        .order_by(col(Recipe.created_at).desc())
+        .offset(skip)
+        .limit(limit)
+    )
+    recipes = list(session.exec(statement).all())
+    return recipes, count
+
+
+def update_recipe(
+    *, session: Session, db_recipe: Recipe, recipe_in: RecipeUpdate
+) -> Recipe:
+    """Update recipe fields (partial update). Optionally replaces ingredients/instructions."""
+    ingredients_data = recipe_in.ingredients
+    instructions_data = recipe_in.instructions
+
+    update_dict = recipe_in.model_dump(
+        exclude_unset=True, exclude={"ingredients", "instructions"}
+    )
+    db_recipe.sqlmodel_update(update_dict)
+
+    # Replace ingredients if provided
+    if ingredients_data is not None:
+        # Remove old recipe_ingredients
+        for ri in list(db_recipe.ingredients):
+            session.delete(ri)
+        session.flush()
+        for idx, ing_data in enumerate(ingredients_data):
+            ingredient = get_or_create_ingredient(session=session, name=ing_data.ingredient_name)
+            ri = RecipeIngredient(
+                recipe_id=db_recipe.id,
+                ingredient_id=ingredient.id,
+                quantity=ing_data.quantity,
+                unit=ing_data.unit,
+                notes=ing_data.notes,
+                sequence_order=ing_data.sequence_order if ing_data.sequence_order is not None else idx + 1,
+            )
+            session.add(ri)
+
+    # Replace instructions if provided
+    if instructions_data is not None:
+        for inst in list(db_recipe.instructions):
+            session.delete(inst)
+        session.flush()
+        for inst_data in instructions_data:
+            inst = RecipeInstruction(
+                recipe_id=db_recipe.id,
+                step_number=inst_data.step_number,
+                instruction_text=inst_data.instruction_text,
+                duration_minutes=inst_data.duration_minutes,
+            )
+            session.add(inst)
+
+    session.add(db_recipe)
+    session.commit()
+    session.refresh(db_recipe)
+    return db_recipe
+
+
+def delete_recipe(*, session: Session, db_recipe: Recipe) -> None:
+    """Delete a recipe (cascade deletes ingredients & instructions)."""
+    session.delete(db_recipe)
+    session.commit()
