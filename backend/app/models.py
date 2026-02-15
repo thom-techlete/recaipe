@@ -330,6 +330,61 @@ class RecipeInstructionPublic(SQLModel):
     duration_minutes: int | None = None
 
 
+# ---------------------------------------------------------------------------
+# ExtractionCache model
+# ---------------------------------------------------------------------------
+
+
+class ExtractionCacheBase(SQLModel):
+    source_hash: str = Field(max_length=64, index=True)
+    extraction_method: str = Field(max_length=50)
+    extracted_data: dict | None = Field(
+        default=None, sa_column=Column(JSONB, nullable=True)
+    )
+
+
+class ExtractionCache(ExtractionCacheBase, table=True):
+    __tablename__ = "extraction_cache"  # type: ignore
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    recipe_id: uuid.UUID | None = Field(default=None, foreign_key="recipe.id")
+    created_at: datetime | None = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+    expires_at: datetime | None = Field(
+        default=None,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+
+
+class ExtractionCachePublic(SQLModel):
+    id: uuid.UUID
+    source_hash: str
+    extraction_method: str
+    extracted_data: dict | None = None
+    recipe_id: uuid.UUID | None = None
+    created_at: datetime | None = None
+
+
+# ---------------------------------------------------------------------------
+# Text extraction request / response
+# ---------------------------------------------------------------------------
+
+
+class TextExtractionRequest(SQLModel):
+    """Body for POST /recipes/parse/text."""
+
+    text: str = Field(min_length=10, max_length=50_000)
+    auto_save: bool = False  # when True, create the recipe immediately
+
+
+class TextExtractionResponse(SQLModel):
+    """Response for POST /recipes/parse/text."""
+
+    extracted: dict
+    recipe: RecipePublic | None = None  # populated when auto_save=True
+
+
 # Generic message
 class Message(SQLModel):
     message: str

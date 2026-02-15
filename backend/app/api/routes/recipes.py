@@ -6,6 +6,8 @@ from sqlmodel import col, func, select
 
 from app import crud
 from app.api.deps import CurrentUser, SessionDep
+from app.core.config import settings
+from app.core.mistral_client import MistralRecipeExtractorClient
 from app.models import (
     Message,
     Recipe,
@@ -15,7 +17,10 @@ from app.models import (
     RecipePublic,
     RecipesPublic,
     RecipeUpdate,
+    TextExtractionRequest,
+    TextExtractionResponse,
 )
+from app.services import ExtractionValidationError, RecipeExtractionService
 
 router = APIRouter(prefix="/recipes", tags=["recipes"])
 
@@ -107,6 +112,45 @@ def search_recipes(
         session=session, query=q, owner_id=owner_id, skip=skip, limit=limit
     )
     return RecipesPublic(data=[_recipe_to_public(r) for r in recipes], count=count)
+
+
+@router.post("/parse/text", response_model=TextExtractionResponse)
+async def parse_text(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    body: TextExtractionRequest,
+) -> Any:
+    """Extract structured recipe data from plain text using Mistral.
+
+    When ``auto_save`` is ``True`` the extracted recipe is persisted
+    immediately and returned alongside the raw extraction result.
+    """
+    mistral_client = MistralRecipeExtractorClient(
+        api_key=settings.MISTRAL_API_KEY,
+        model=settings.MISTRAL_MODEL,
+    )
+    service = RecipeExtractionService(mistral_client)
+
+    try:
+        extracted = await service.extract_from_text(session=session, text=body.text)
+    except ExtractionValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Extraction failed: {exc}",
+        )
+
+    recipe_public: RecipePublic | None = None
+    if body.auto_save:
+        recipe_in = RecipeCreate(**extracted)
+        recipe = crud.create_recipe(
+            session=session, recipe_in=recipe_in, owner_id=current_user.id
+        )
+        recipe_public = _recipe_to_public(recipe)
+
+    return TextExtractionResponse(extracted=extracted, recipe=recipe_public)
 
 
 @router.get("/{id}", response_model=RecipePublic)

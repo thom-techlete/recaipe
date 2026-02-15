@@ -5,6 +5,7 @@ from sqlmodel import Session, col, func, select
 
 from app.core.security import get_password_hash, verify_password
 from app.models import (
+    ExtractionCache,
     Ingredient,
     Item,
     ItemCreate,
@@ -265,3 +266,40 @@ def search_recipes(
     )
     recipes = list(session.exec(results_stmt).all())
     return recipes, count
+
+
+# ---------------------------------------------------------------------------
+# ExtractionCache CRUD
+# ---------------------------------------------------------------------------
+
+
+def get_extraction_cache(
+    *, session: Session, source_hash: str, extraction_method: str
+) -> ExtractionCache | None:
+    """Look up a cached extraction by source hash and method."""
+    statement = select(ExtractionCache).where(
+        ExtractionCache.source_hash == source_hash,
+        ExtractionCache.extraction_method == extraction_method,
+    )
+    return session.exec(statement).first()
+
+
+def create_extraction_cache(
+    *,
+    session: Session,
+    source_hash: str,
+    extraction_method: str,
+    extracted_data: dict,
+    recipe_id: uuid.UUID | None = None,
+) -> ExtractionCache:
+    """Store extraction results in the cache."""
+    cache_entry = ExtractionCache(
+        source_hash=source_hash,
+        extraction_method=extraction_method,
+        extracted_data=extracted_data,
+        recipe_id=recipe_id,
+    )
+    session.add(cache_entry)
+    session.commit()
+    session.refresh(cache_entry)
+    return cache_entry

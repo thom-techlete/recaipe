@@ -1136,11 +1136,11 @@ localhost:3000 {
 - [x] 🟢 Mistral client scaffold — Phase 2+ methods stubbed
 
 #### Phase 2: Text Parser
-- [ ] 🔴 TextRecipeExtractor class
-- [ ] 🔴 Mistral integration
-- [ ] 🔴 ExtractionCache model
-- [ ] 🔴 Parse/text endpoint
-- [ ] 🔴 Validation & error handling
+- [x] 🟢 TextRecipeExtractor class
+- [x] 🟢 Mistral integration
+- [x] 🟢 ExtractionCache model
+- [x] 🟢 Parse/text endpoint
+- [x] 🟢 Validation & error handling
 - [ ] 🔴 Frontend text extraction UI
 - [ ] 🔴 Documentation (Recipe Extraction)
 

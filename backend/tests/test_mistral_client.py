@@ -1,6 +1,11 @@
+from unittest.mock import AsyncMock, MagicMock
+
 import pytest
 
-from app.core.mistral_client import MistralRecipeExtractorClient
+from app.core.mistral_client import (
+    MistralRecipeExtractorClient,
+    _clean_json_response,
+)
 
 
 def test_mistral_client_init() -> None:
@@ -9,11 +14,41 @@ def test_mistral_client_init() -> None:
     assert client.model == "mistral-medium"
 
 
+def test_clean_json_response_plain() -> None:
+    raw = '{"title": "Soup"}'
+    assert _clean_json_response(raw) == {"title": "Soup"}
+
+
+def test_clean_json_response_with_markdown_fences() -> None:
+    raw = '```json\n{"title": "Soup"}\n```'
+    assert _clean_json_response(raw) == {"title": "Soup"}
+
+
+def test_clean_json_response_with_generic_fences() -> None:
+    raw = '```\n{"title": "Soup"}\n```'
+    assert _clean_json_response(raw) == {"title": "Soup"}
+
+
 @pytest.mark.anyio
-async def test_extract_from_text_not_implemented() -> None:
+async def test_extract_from_text_calls_mistral() -> None:
+    """extract_from_text should call the Mistral chat API and parse the result."""
     client = MistralRecipeExtractorClient(api_key="test-key")
-    with pytest.raises(NotImplementedError, match="Phase 2"):
-        await client.extract_from_text("some recipe text")
+
+    mock_response = MagicMock()
+    mock_response.choices = [
+        MagicMock(
+            message=MagicMock(
+                content='{"title": "Test", "ingredients": [], "instructions": []}'
+            )
+        )
+    ]
+    mock_mistral = MagicMock()
+    mock_mistral.chat.complete_async = AsyncMock(return_value=mock_response)
+    client._client = mock_mistral  # inject mock so _get_client is not called
+
+    result = await client.extract_from_text("Make a sandwich")
+    assert result["title"] == "Test"
+    mock_mistral.chat.complete_async.assert_awaited_once()
 
 
 @pytest.mark.anyio
