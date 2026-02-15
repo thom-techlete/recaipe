@@ -2,7 +2,8 @@ import uuid
 from datetime import datetime, timezone
 
 from pydantic import EmailStr
-from sqlalchemy import DateTime
+from sqlalchemy import Column, DateTime, String
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -54,6 +55,9 @@ class User(UserBase, table=True):
         sa_type=DateTime(timezone=True),  # type: ignore
     )
     items: list["Item"] = Relationship(back_populates="owner", cascade_delete=True)
+    recipes: list["Recipe"] = Relationship(
+        back_populates="owner", cascade_delete=True
+    )
 
 
 # Properties to return via API, id is always required
@@ -106,6 +110,226 @@ class ItemPublic(ItemBase):
 class ItemsPublic(SQLModel):
     data: list[ItemPublic]
     count: int
+
+
+# ---------------------------------------------------------------------------
+# Recipe models
+# ---------------------------------------------------------------------------
+
+# Shared properties
+class RecipeBase(SQLModel):
+    title: str = Field(min_length=1, max_length=255)
+    description: str | None = Field(default=None, max_length=2000)
+    source_url: str | None = Field(default=None, max_length=512)
+    source_type: str | None = Field(
+        default="manual", max_length=50
+    )  # url, youtube, image_ocr, text, manual
+    raw_content: str | None = None
+    preparation_time_minutes: int | None = None
+    cooking_time_minutes: int | None = None
+    servings: int | None = None
+    difficulty_level: str | None = Field(
+        default=None, max_length=20
+    )  # easy, medium, hard
+    cuisine_tags: list[str] | None = Field(
+        default=None, sa_column=Column(JSONB, nullable=True)
+    )
+    dietary_tags: list[str] | None = Field(
+        default=None, sa_column=Column(JSONB, nullable=True)
+    )
+    user_notes: str | None = None
+    is_public: bool = False
+    favorite: bool = False
+
+
+class RecipeCreate(SQLModel):
+    title: str = Field(min_length=1, max_length=255)
+    description: str | None = Field(default=None, max_length=2000)
+    source_url: str | None = Field(default=None, max_length=512)
+    source_type: str | None = Field(default="manual", max_length=50)
+    raw_content: str | None = None
+    preparation_time_minutes: int | None = None
+    cooking_time_minutes: int | None = None
+    servings: int | None = None
+    difficulty_level: str | None = Field(default=None, max_length=20)
+    cuisine_tags: list[str] | None = None
+    dietary_tags: list[str] | None = None
+    user_notes: str | None = None
+    is_public: bool = False
+    favorite: bool = False
+    # Nested creation helpers (not stored directly on Recipe table)
+    ingredients: list["RecipeIngredientCreate"] | None = None
+    instructions: list["RecipeInstructionCreate"] | None = None
+
+
+class RecipeUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=255)
+    description: str | None = Field(default=None, max_length=2000)
+    source_url: str | None = Field(default=None, max_length=512)
+    source_type: str | None = Field(default=None, max_length=50)
+    raw_content: str | None = None
+    preparation_time_minutes: int | None = None
+    cooking_time_minutes: int | None = None
+    servings: int | None = None
+    difficulty_level: str | None = Field(default=None, max_length=20)
+    cuisine_tags: list[str] | None = None
+    dietary_tags: list[str] | None = None
+    user_notes: str | None = None
+    is_public: bool | None = None
+    favorite: bool | None = None
+    ingredients: list["RecipeIngredientCreate"] | None = None
+    instructions: list["RecipeInstructionCreate"] | None = None
+
+
+# Database model
+class Recipe(RecipeBase, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    owner_id: uuid.UUID = Field(
+        foreign_key="user.id", nullable=False, ondelete="CASCADE"
+    )
+    extraction_method: str | None = Field(default=None, max_length=50)
+    extraction_date: datetime | None = Field(
+        default=None,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+    created_at: datetime | None = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+    updated_at: datetime | None = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+    # Relationships
+    owner: User | None = Relationship(back_populates="recipes")
+    ingredients: list["RecipeIngredient"] = Relationship(
+        back_populates="recipe", cascade_delete=True
+    )
+    instructions: list["RecipeInstruction"] = Relationship(
+        back_populates="recipe", cascade_delete=True
+    )
+
+
+class RecipePublic(SQLModel):
+    id: uuid.UUID
+    owner_id: uuid.UUID
+    title: str
+    description: str | None = None
+    source_url: str | None = None
+    source_type: str | None = None
+    preparation_time_minutes: int | None = None
+    cooking_time_minutes: int | None = None
+    servings: int | None = None
+    difficulty_level: str | None = None
+    cuisine_tags: list[str] | None = None
+    dietary_tags: list[str] | None = None
+    user_notes: str | None = None
+    is_public: bool = False
+    favorite: bool = False
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+    ingredients: list["RecipeIngredientPublic"] = []
+    instructions: list["RecipeInstructionPublic"] = []
+
+
+class RecipesPublic(SQLModel):
+    data: list[RecipePublic]
+    count: int
+
+
+# ---------------------------------------------------------------------------
+# Ingredient model
+# ---------------------------------------------------------------------------
+
+class IngredientBase(SQLModel):
+    name: str = Field(max_length=255, unique=True, index=True)
+    category: str | None = Field(default=None, max_length=50)
+    calories_per_unit: float | None = None
+    unit_type: str | None = Field(default=None, max_length=50)
+    is_common: bool = False
+
+
+class Ingredient(IngredientBase, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    recipe_ingredients: list["RecipeIngredient"] = Relationship(
+        back_populates="ingredient"
+    )
+
+
+class IngredientPublic(IngredientBase):
+    id: uuid.UUID
+
+
+# ---------------------------------------------------------------------------
+# RecipeIngredient (join table with extra fields)
+# ---------------------------------------------------------------------------
+
+class RecipeIngredientCreate(SQLModel):
+    ingredient_name: str = Field(max_length=255)
+    quantity: float | None = None
+    unit: str | None = Field(default=None, max_length=50)
+    notes: str | None = Field(default=None, max_length=255)
+    sequence_order: int | None = None
+
+
+class RecipeIngredient(SQLModel, table=True):
+    __tablename__ = "recipe_ingredient"  # type: ignore
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    recipe_id: uuid.UUID = Field(
+        foreign_key="recipe.id", nullable=False, ondelete="CASCADE"
+    )
+    ingredient_id: uuid.UUID = Field(
+        foreign_key="ingredient.id", nullable=False
+    )
+    quantity: float | None = None
+    unit: str | None = Field(default=None, max_length=50)
+    notes: str | None = Field(default=None, max_length=255)
+    sequence_order: int | None = None
+    # Relationships
+    recipe: Recipe | None = Relationship(back_populates="ingredients")
+    ingredient: Ingredient | None = Relationship(
+        back_populates="recipe_ingredients"
+    )
+
+
+class RecipeIngredientPublic(SQLModel):
+    id: uuid.UUID
+    ingredient_id: uuid.UUID
+    ingredient_name: str | None = None
+    quantity: float | None = None
+    unit: str | None = None
+    notes: str | None = None
+    sequence_order: int | None = None
+
+
+# ---------------------------------------------------------------------------
+# RecipeInstruction
+# ---------------------------------------------------------------------------
+
+class RecipeInstructionCreate(SQLModel):
+    step_number: int
+    instruction_text: str
+    duration_minutes: int | None = None
+
+
+class RecipeInstruction(SQLModel, table=True):
+    __tablename__ = "recipe_instruction"  # type: ignore
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    recipe_id: uuid.UUID = Field(
+        foreign_key="recipe.id", nullable=False, ondelete="CASCADE"
+    )
+    step_number: int
+    instruction_text: str
+    duration_minutes: int | None = None
+    # Relationship
+    recipe: Recipe | None = Relationship(back_populates="instructions")
+
+
+class RecipeInstructionPublic(SQLModel):
+    id: uuid.UUID
+    step_number: int
+    instruction_text: str
+    duration_minutes: int | None = None
 
 
 # Generic message
