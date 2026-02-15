@@ -1,6 +1,6 @@
 # RecAIPe - AI-Driven Recipe Platform Roadmap
 
-**Project Status**: Planning & Initial Setup  
+**Project Status**: Phase 1 — In Progress  
 **Last Updated**: 2026-02-15  
 **Version**: 1.0
 
@@ -355,14 +355,14 @@ CREATE INDEX idx_extraction_cache_source_hash ON extraction_cache(source_hash, e
 
 **Tasks:**
 1. [ ] Update Docker Compose files (Caddy setup)
-2. [ ] Create Alembic migration: Recipe, Ingredient, RecipeIngredient tables
-3. [ ] Add SQLModel models in `models.py`
-4. [ ] Create `RecipeService` with Mistral API wrapper
-5. [ ] Create `RecipeRepository` (CRUD operations)
-6. [ ] Add `/api/v1/recipes` endpoints (GET list, GET by ID, CREATE, UPDATE, DELETE)
+2. [x] Create Alembic migration: Recipe, Ingredient, RecipeIngredient tables
+3. [x] Add SQLModel models in `models.py`
+4. [x] Create `RecipeService` with Mistral API wrapper (scaffold)
+5. [x] Create `RecipeRepository` (CRUD operations)
+6. [x] Add `/api/v1/recipes` endpoints (GET list, GET by ID, CREATE, UPDATE, DELETE)
 7. [ ] Implement basic recipe search endpoint
 8. [ ] Update OpenAPI schema & regenerate TypeScript client
-9. [ ] Create documentation: `docs/ARCHITECTURE.md`, `docs/RECIPE_MODEL.md`
+9. [x] Create documentation: `docs/ARCHITECTURE.md`, `docs/RECIPE_MODEL.md`
 
 **API Endpoints:**
 - `GET /api/v1/recipes` - List recipes (with pagination, filtering)
@@ -1126,13 +1126,14 @@ localhost:3000 {
 
 #### Phase 1: Foundation & Infrastructure
 - [ ] 🔴 Caddy migration
-- [ ] 🔴 Recipe models (SQLModel)
-- [ ] 🔴 Alembic migrations
-- [ ] 🔴 Recipe CRUD API
+- [x] 🟢 Recipe models (SQLModel) — `feat/init-recipe-model` branch
+- [x] 🟢 Alembic migrations — `d835bb4c7d6f` revision
+- [x] 🟢 Recipe CRUD API — 12 CRUD + 12 API integration tests
 - [ ] 🔴 Recipe search endpoint
 - [ ] 🔴 TypeScript client generation
 - [ ] 🔴 Frontend recipe pages
-- [ ] 🔴 Documentation (Architecture, Recipe Model)
+- [x] 🟢 Documentation (Architecture, Recipe Model)
+- [x] 🟢 Mistral client scaffold — Phase 2+ methods stubbed
 
 #### Phase 2: Text Parser
 - [ ] 🔴 TextRecipeExtractor class
