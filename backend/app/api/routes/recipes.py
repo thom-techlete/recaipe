@@ -1,0 +1,151 @@
+import uuid
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+from sqlmodel import col, func, select
+
+from app import crud
+from app.api.deps import CurrentUser, SessionDep
+from app.models import (
+    Message,
+    Recipe,
+    RecipeCreate,
+    RecipeIngredientPublic,
+    RecipeInstructionPublic,
+    RecipePublic,
+    RecipeUpdate,
+    RecipesPublic,
+)
+
+router = APIRouter(prefix="/recipes", tags=["recipes"])
+
+
+def _recipe_to_public(recipe: Recipe) -> RecipePublic:
+    """Convert a Recipe ORM instance to RecipePublic, resolving nested data."""
+    ingredients_public = [
+        RecipeIngredientPublic(
+            id=ri.id,
+            ingredient_id=ri.ingredient_id,
+            ingredient_name=ri.ingredient.name if ri.ingredient else None,
+            quantity=ri.quantity,
+            unit=ri.unit,
+            notes=ri.notes,
+            sequence_order=ri.sequence_order,
+        )
+        for ri in sorted(recipe.ingredients, key=lambda x: x.sequence_order or 0)
+    ]
+    instructions_public = [
+        RecipeInstructionPublic(
+            id=inst.id,
+            step_number=inst.step_number,
+            instruction_text=inst.instruction_text,
+            duration_minutes=inst.duration_minutes,
+        )
+        for inst in sorted(recipe.instructions, key=lambda x: x.step_number)
+    ]
+    return RecipePublic(
+        id=recipe.id,
+        owner_id=recipe.owner_id,
+        title=recipe.title,
+        description=recipe.description,
+        source_url=recipe.source_url,
+        source_type=recipe.source_type,
+        preparation_time_minutes=recipe.preparation_time_minutes,
+        cooking_time_minutes=recipe.cooking_time_minutes,
+        servings=recipe.servings,
+        difficulty_level=recipe.difficulty_level,
+        cuisine_tags=recipe.cuisine_tags,
+        dietary_tags=recipe.dietary_tags,
+        user_notes=recipe.user_notes,
+        is_public=recipe.is_public,
+        favorite=recipe.favorite,
+        created_at=recipe.created_at,
+        updated_at=recipe.updated_at,
+        ingredients=ingredients_public,
+        instructions=instructions_public,
+    )
+
+
+@router.get("/", response_model=RecipesPublic)
+def read_recipes(
+    session: SessionDep,
+    current_user: CurrentUser,
+    skip: int = 0,
+    limit: int = 100,
+) -> Any:
+    """Retrieve recipes for the current user (superusers see all)."""
+    if current_user.is_superuser:
+        count_statement = select(func.count()).select_from(Recipe)
+        count = session.exec(count_statement).one()
+        statement = (
+            select(Recipe)
+            .order_by(col(Recipe.created_at).desc())
+            .offset(skip)
+            .limit(limit)
+        )
+        recipes = session.exec(statement).all()
+    else:
+        recipes, count = crud.get_recipes_by_owner(
+            session=session, owner_id=current_user.id, skip=skip, limit=limit
+        )
+    return RecipesPublic(
+        data=[_recipe_to_public(r) for r in recipes], count=count
+    )
+
+
+@router.get("/{id}", response_model=RecipePublic)
+def read_recipe(
+    session: SessionDep, current_user: CurrentUser, id: uuid.UUID
+) -> Any:
+    """Get recipe by ID."""
+    recipe = crud.get_recipe(session=session, recipe_id=id)
+    if not recipe:
+        raise HTTPException(status_code=404, detail="Recipe not found")
+    if not current_user.is_superuser and recipe.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not enough permissions")
+    return _recipe_to_public(recipe)
+
+
+@router.post("/", response_model=RecipePublic)
+def create_recipe(
+    *, session: SessionDep, current_user: CurrentUser, recipe_in: RecipeCreate
+) -> Any:
+    """Create new recipe."""
+    recipe = crud.create_recipe(
+        session=session, recipe_in=recipe_in, owner_id=current_user.id
+    )
+    return _recipe_to_public(recipe)
+
+
+@router.put("/{id}", response_model=RecipePublic)
+def update_recipe(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    id: uuid.UUID,
+    recipe_in: RecipeUpdate,
+) -> Any:
+    """Update a recipe."""
+    recipe = crud.get_recipe(session=session, recipe_id=id)
+    if not recipe:
+        raise HTTPException(status_code=404, detail="Recipe not found")
+    if not current_user.is_superuser and recipe.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not enough permissions")
+    updated = crud.update_recipe(
+        session=session, db_recipe=recipe, recipe_in=recipe_in
+    )
+    return _recipe_to_public(updated)
+
+
+@router.delete("/{id}")
+def delete_recipe(
+    session: SessionDep, current_user: CurrentUser, id: uuid.UUID
+) -> Message:
+    """Delete a recipe."""
+    recipe = crud.get_recipe(session=session, recipe_id=id)
+    if not recipe:
+        raise HTTPException(status_code=404, detail="Recipe not found")
+    if not current_user.is_superuser and recipe.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not enough permissions")
+    crud.delete_recipe(session=session, db_recipe=recipe)
+    return Message(message="Recipe deleted successfully")
