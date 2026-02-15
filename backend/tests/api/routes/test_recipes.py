@@ -213,3 +213,75 @@ def test_delete_recipe_not_enough_permissions(
         headers=normal_user_token_headers,
     )
     assert r.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# Search endpoint tests
+# ---------------------------------------------------------------------------
+
+
+def test_search_recipes_by_title(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    # Create a recipe with a unique word in the title
+    client.post(
+        f"{settings.API_V1_STR}/recipes/",
+        headers=superuser_token_headers,
+        json={"title": "Delicious Tiramisu", "description": "Italian dessert"},
+    )
+    r = client.get(
+        f"{settings.API_V1_STR}/recipes/search",
+        headers=superuser_token_headers,
+        params={"q": "Tiramisu"},
+    )
+    assert r.status_code == 200
+    content = r.json()
+    assert content["count"] >= 1
+    titles = [item["title"] for item in content["data"]]
+    assert any("Tiramisu" in t for t in titles)
+
+
+def test_search_recipes_by_description(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    client.post(
+        f"{settings.API_V1_STR}/recipes/",
+        headers=superuser_token_headers,
+        json={
+            "title": "Mystery Cake",
+            "description": "A unique flambe chocolate experience",
+        },
+    )
+    r = client.get(
+        f"{settings.API_V1_STR}/recipes/search",
+        headers=superuser_token_headers,
+        params={"q": "flambe"},
+    )
+    assert r.status_code == 200
+    content = r.json()
+    assert content["count"] >= 1
+
+
+def test_search_recipes_no_results(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    r = client.get(
+        f"{settings.API_V1_STR}/recipes/search",
+        headers=superuser_token_headers,
+        params={"q": "xyznonsensicalsearchterm999"},
+    )
+    assert r.status_code == 200
+    content = r.json()
+    assert content["count"] == 0
+    assert content["data"] == []
+
+
+def test_search_recipes_empty_query(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    r = client.get(
+        f"{settings.API_V1_STR}/recipes/search",
+        headers=superuser_token_headers,
+        params={"q": ""},
+    )
+    assert r.status_code == 200

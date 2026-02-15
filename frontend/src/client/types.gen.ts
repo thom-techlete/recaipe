@@ -52,6 +52,102 @@ export type PrivateUserCreate = {
     is_verified?: boolean;
 };
 
+export type RecipeCreate = {
+    title: string;
+    description?: (string | null);
+    source_url?: (string | null);
+    source_type?: (string | null);
+    raw_content?: (string | null);
+    preparation_time_minutes?: (number | null);
+    cooking_time_minutes?: (number | null);
+    servings?: (number | null);
+    difficulty_level?: (string | null);
+    cuisine_tags?: (Array<(string)> | null);
+    dietary_tags?: (Array<(string)> | null);
+    user_notes?: (string | null);
+    is_public?: boolean;
+    favorite?: boolean;
+    ingredients?: (Array<RecipeIngredientCreate> | null);
+    instructions?: (Array<RecipeInstructionCreate> | null);
+};
+
+export type RecipeIngredientCreate = {
+    ingredient_name: string;
+    quantity?: (number | null);
+    unit?: (string | null);
+    notes?: (string | null);
+    sequence_order?: (number | null);
+};
+
+export type RecipeIngredientPublic = {
+    id: string;
+    ingredient_id: string;
+    ingredient_name?: (string | null);
+    quantity?: (number | null);
+    unit?: (string | null);
+    notes?: (string | null);
+    sequence_order?: (number | null);
+};
+
+export type RecipeInstructionCreate = {
+    step_number: number;
+    instruction_text: string;
+    duration_minutes?: (number | null);
+};
+
+export type RecipeInstructionPublic = {
+    id: string;
+    step_number: number;
+    instruction_text: string;
+    duration_minutes?: (number | null);
+};
+
+export type RecipePublic = {
+    id: string;
+    owner_id: string;
+    title: string;
+    description?: (string | null);
+    source_url?: (string | null);
+    source_type?: (string | null);
+    preparation_time_minutes?: (number | null);
+    cooking_time_minutes?: (number | null);
+    servings?: (number | null);
+    difficulty_level?: (string | null);
+    cuisine_tags?: (Array<(string)> | null);
+    dietary_tags?: (Array<(string)> | null);
+    user_notes?: (string | null);
+    is_public?: boolean;
+    favorite?: boolean;
+    created_at?: (string | null);
+    updated_at?: (string | null);
+    ingredients?: Array<RecipeIngredientPublic>;
+    instructions?: Array<RecipeInstructionPublic>;
+};
+
+export type RecipesPublic = {
+    data: Array<RecipePublic>;
+    count: number;
+};
+
+export type RecipeUpdate = {
+    title?: (string | null);
+    description?: (string | null);
+    source_url?: (string | null);
+    source_type?: (string | null);
+    raw_content?: (string | null);
+    preparation_time_minutes?: (number | null);
+    cooking_time_minutes?: (number | null);
+    servings?: (number | null);
+    difficulty_level?: (string | null);
+    cuisine_tags?: (Array<(string)> | null);
+    dietary_tags?: (Array<(string)> | null);
+    user_notes?: (string | null);
+    is_public?: (boolean | null);
+    favorite?: (boolean | null);
+    ingredients?: (Array<RecipeIngredientCreate> | null);
+    instructions?: (Array<RecipeInstructionCreate> | null);
+};
+
 export type Token = {
     access_token: string;
     token_type?: string;
@@ -176,6 +272,46 @@ export type PrivateCreateUserData = {
 };
 
 export type PrivateCreateUserResponse = (UserPublic);
+
+export type RecipesReadRecipesData = {
+    limit?: number;
+    skip?: number;
+};
+
+export type RecipesReadRecipesResponse = (RecipesPublic);
+
+export type RecipesCreateRecipeData = {
+    requestBody: RecipeCreate;
+};
+
+export type RecipesCreateRecipeResponse = (RecipePublic);
+
+export type RecipesSearchRecipesData = {
+    limit?: number;
+    q?: string;
+    skip?: number;
+};
+
+export type RecipesSearchRecipesResponse = (RecipesPublic);
+
+export type RecipesReadRecipeData = {
+    id: string;
+};
+
+export type RecipesReadRecipeResponse = (RecipePublic);
+
+export type RecipesUpdateRecipeData = {
+    id: string;
+    requestBody: RecipeUpdate;
+};
+
+export type RecipesUpdateRecipeResponse = (RecipePublic);
+
+export type RecipesDeleteRecipeData = {
+    id: string;
+};
+
+export type RecipesDeleteRecipeResponse = (Message);
 
 export type UsersReadUsersData = {
     limit?: number;

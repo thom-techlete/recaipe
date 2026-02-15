@@ -91,6 +91,24 @@ def read_recipes(
     return RecipesPublic(data=[_recipe_to_public(r) for r in recipes], count=count)
 
 
+@router.get("/search", response_model=RecipesPublic)
+def search_recipes(
+    session: SessionDep,
+    current_user: CurrentUser,
+    q: str = "",
+    skip: int = 0,
+    limit: int = 100,
+) -> Any:
+    """Search recipes by title or description."""
+    if not q:
+        return RecipesPublic(data=[], count=0)
+    owner_id = None if current_user.is_superuser else current_user.id
+    recipes, count = crud.search_recipes(
+        session=session, query=q, owner_id=owner_id, skip=skip, limit=limit
+    )
+    return RecipesPublic(data=[_recipe_to_public(r) for r in recipes], count=count)
+
+
 @router.get("/{id}", response_model=RecipePublic)
 def read_recipe(session: SessionDep, current_user: CurrentUser, id: uuid.UUID) -> Any:
     """Get recipe by ID."""

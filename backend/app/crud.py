@@ -236,3 +236,32 @@ def delete_recipe(*, session: Session, db_recipe: Recipe) -> None:
     """Delete a recipe (cascade deletes ingredients & instructions)."""
     session.delete(db_recipe)
     session.commit()
+
+
+def search_recipes(
+    *,
+    session: Session,
+    query: str,
+    owner_id: uuid.UUID | None = None,
+    skip: int = 0,
+    limit: int = 100,
+) -> tuple[list[Recipe], int]:
+    """Search recipes by title or description (case-insensitive ILIKE).
+
+    When *owner_id* is provided, only that user's recipes are searched.
+    """
+    pattern = f"%{query}%"
+    base = select(Recipe).where(
+        (col(Recipe.title).ilike(pattern)) | (col(Recipe.description).ilike(pattern))
+    )
+    if owner_id is not None:
+        base = base.where(Recipe.owner_id == owner_id)
+
+    count_stmt = select(func.count()).select_from(base.subquery())
+    count = session.exec(count_stmt).one()
+
+    results_stmt = (
+        base.order_by(col(Recipe.created_at).desc()).offset(skip).limit(limit)
+    )
+    recipes = list(session.exec(results_stmt).all())
+    return recipes, count
