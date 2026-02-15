@@ -5,9 +5,8 @@ from sqlmodel import Session
 
 from app import crud
 from app.core.config import settings
-from app.models import RecipeCreate, RecipeIngredientCreate, RecipeInstructionCreate
+from app.models import RecipeCreate
 from tests.utils.user import create_random_user
-from tests.utils.utils import random_lower_string
 
 
 def test_create_recipe(
@@ -101,9 +100,7 @@ def test_read_recipe_not_enough_permissions(
 ) -> None:
     other_user = create_random_user(db)
     recipe_in = RecipeCreate(title="Other User Recipe")
-    recipe = crud.create_recipe(
-        session=db, recipe_in=recipe_in, owner_id=other_user.id
-    )
+    recipe = crud.create_recipe(session=db, recipe_in=recipe_in, owner_id=other_user.id)
     r = client.get(
         f"{settings.API_V1_STR}/recipes/{recipe.id}",
         headers=normal_user_token_headers,
@@ -164,9 +161,7 @@ def test_update_recipe_not_enough_permissions(
 ) -> None:
     other_user = create_random_user(db)
     recipe_in = RecipeCreate(title="Not My Recipe")
-    recipe = crud.create_recipe(
-        session=db, recipe_in=recipe_in, owner_id=other_user.id
-    )
+    recipe = crud.create_recipe(session=db, recipe_in=recipe_in, owner_id=other_user.id)
     r = client.put(
         f"{settings.API_V1_STR}/recipes/{recipe.id}",
         headers=normal_user_token_headers,
@@ -212,9 +207,7 @@ def test_delete_recipe_not_enough_permissions(
 ) -> None:
     other_user = create_random_user(db)
     recipe_in = RecipeCreate(title="Cannot Delete")
-    recipe = crud.create_recipe(
-        session=db, recipe_in=recipe_in, owner_id=other_user.id
-    )
+    recipe = crud.create_recipe(session=db, recipe_in=recipe_in, owner_id=other_user.id)
     r = client.delete(
         f"{settings.API_V1_STR}/recipes/{recipe.id}",
         headers=normal_user_token_headers,

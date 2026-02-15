@@ -4,8 +4,6 @@ from sqlmodel import Session
 
 from app import crud
 from app.models import (
-    Ingredient,
-    Recipe,
     RecipeCreate,
     RecipeIngredientCreate,
     RecipeInstructionCreate,
@@ -118,9 +116,7 @@ def test_update_recipe(db: Session) -> None:
     recipe = create_random_recipe(db)
     new_title = random_lower_string()
     recipe_update = RecipeUpdate(title=new_title, servings=6)
-    updated = crud.update_recipe(
-        session=db, db_recipe=recipe, recipe_in=recipe_update
-    )
+    updated = crud.update_recipe(session=db, db_recipe=recipe, recipe_in=recipe_update)
     assert updated.title == new_title
     assert updated.servings == 6
     assert updated.id == recipe.id
@@ -130,9 +126,7 @@ def test_update_recipe_partial(db: Session) -> None:
     recipe = create_random_recipe(db)
     original_title = recipe.title
     recipe_update = RecipeUpdate(favorite=True)
-    updated = crud.update_recipe(
-        session=db, db_recipe=recipe, recipe_in=recipe_update
-    )
+    updated = crud.update_recipe(session=db, db_recipe=recipe, recipe_in=recipe_update)
     assert updated.title == original_title
     assert updated.favorite is True
 

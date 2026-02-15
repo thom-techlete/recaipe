@@ -13,8 +13,8 @@ from app.models import (
     RecipeIngredientPublic,
     RecipeInstructionPublic,
     RecipePublic,
-    RecipeUpdate,
     RecipesPublic,
+    RecipeUpdate,
 )
 
 router = APIRouter(prefix="/recipes", tags=["recipes"])
@@ -88,15 +88,11 @@ def read_recipes(
         recipes, count = crud.get_recipes_by_owner(
             session=session, owner_id=current_user.id, skip=skip, limit=limit
         )
-    return RecipesPublic(
-        data=[_recipe_to_public(r) for r in recipes], count=count
-    )
+    return RecipesPublic(data=[_recipe_to_public(r) for r in recipes], count=count)
 
 
 @router.get("/{id}", response_model=RecipePublic)
-def read_recipe(
-    session: SessionDep, current_user: CurrentUser, id: uuid.UUID
-) -> Any:
+def read_recipe(session: SessionDep, current_user: CurrentUser, id: uuid.UUID) -> Any:
     """Get recipe by ID."""
     recipe = crud.get_recipe(session=session, recipe_id=id)
     if not recipe:
@@ -131,9 +127,7 @@ def update_recipe(
         raise HTTPException(status_code=404, detail="Recipe not found")
     if not current_user.is_superuser and recipe.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not enough permissions")
-    updated = crud.update_recipe(
-        session=session, db_recipe=recipe, recipe_in=recipe_in
-    )
+    updated = crud.update_recipe(session=session, db_recipe=recipe, recipe_in=recipe_in)
     return _recipe_to_public(updated)
 
 

@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 
 from pydantic import EmailStr
-from sqlalchemy import Column, DateTime, String
+from sqlalchemy import Column, DateTime
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, Relationship, SQLModel
 
@@ -55,9 +55,7 @@ class User(UserBase, table=True):
         sa_type=DateTime(timezone=True),  # type: ignore
     )
     items: list["Item"] = Relationship(back_populates="owner", cascade_delete=True)
-    recipes: list["Recipe"] = Relationship(
-        back_populates="owner", cascade_delete=True
-    )
+    recipes: list["Recipe"] = Relationship(back_populates="owner", cascade_delete=True)
 
 
 # Properties to return via API, id is always required
@@ -115,6 +113,7 @@ class ItemsPublic(SQLModel):
 # ---------------------------------------------------------------------------
 # Recipe models
 # ---------------------------------------------------------------------------
+
 
 # Shared properties
 class RecipeBase(SQLModel):
@@ -241,6 +240,7 @@ class RecipesPublic(SQLModel):
 # Ingredient model
 # ---------------------------------------------------------------------------
 
+
 class IngredientBase(SQLModel):
     name: str = Field(max_length=255, unique=True, index=True)
     category: str | None = Field(default=None, max_length=50)
@@ -264,6 +264,7 @@ class IngredientPublic(IngredientBase):
 # RecipeIngredient (join table with extra fields)
 # ---------------------------------------------------------------------------
 
+
 class RecipeIngredientCreate(SQLModel):
     ingredient_name: str = Field(max_length=255)
     quantity: float | None = None
@@ -278,18 +279,14 @@ class RecipeIngredient(SQLModel, table=True):
     recipe_id: uuid.UUID = Field(
         foreign_key="recipe.id", nullable=False, ondelete="CASCADE"
     )
-    ingredient_id: uuid.UUID = Field(
-        foreign_key="ingredient.id", nullable=False
-    )
+    ingredient_id: uuid.UUID = Field(foreign_key="ingredient.id", nullable=False)
     quantity: float | None = None
     unit: str | None = Field(default=None, max_length=50)
     notes: str | None = Field(default=None, max_length=255)
     sequence_order: int | None = None
     # Relationships
     recipe: Recipe | None = Relationship(back_populates="ingredients")
-    ingredient: Ingredient | None = Relationship(
-        back_populates="recipe_ingredients"
-    )
+    ingredient: Ingredient | None = Relationship(back_populates="recipe_ingredients")
 
 
 class RecipeIngredientPublic(SQLModel):
@@ -305,6 +302,7 @@ class RecipeIngredientPublic(SQLModel):
 # ---------------------------------------------------------------------------
 # RecipeInstruction
 # ---------------------------------------------------------------------------
+
 
 class RecipeInstructionCreate(SQLModel):
     step_number: int

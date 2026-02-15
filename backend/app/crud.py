@@ -119,14 +119,18 @@ def create_recipe(
 
     # Create ingredients
     for idx, ing_data in enumerate(ingredients_data):
-        ingredient = get_or_create_ingredient(session=session, name=ing_data.ingredient_name)
+        ingredient = get_or_create_ingredient(
+            session=session, name=ing_data.ingredient_name
+        )
         recipe_ingredient = RecipeIngredient(
             recipe_id=recipe.id,
             ingredient_id=ingredient.id,
             quantity=ing_data.quantity,
             unit=ing_data.unit,
             notes=ing_data.notes,
-            sequence_order=ing_data.sequence_order if ing_data.sequence_order is not None else idx + 1,
+            sequence_order=ing_data.sequence_order
+            if ing_data.sequence_order is not None
+            else idx + 1,
         )
         session.add(recipe_ingredient)
 
@@ -159,9 +163,7 @@ def get_recipes_by_owner(
 ) -> tuple[list[Recipe], int]:
     """Return recipes owned by a user with count."""
     count_statement = (
-        select(func.count())
-        .select_from(Recipe)
-        .where(Recipe.owner_id == owner_id)
+        select(func.count()).select_from(Recipe).where(Recipe.owner_id == owner_id)
     )
     count = session.exec(count_statement).one()
 
@@ -195,14 +197,18 @@ def update_recipe(
             session.delete(ri)
         session.flush()
         for idx, ing_data in enumerate(ingredients_data):
-            ingredient = get_or_create_ingredient(session=session, name=ing_data.ingredient_name)
+            ingredient = get_or_create_ingredient(
+                session=session, name=ing_data.ingredient_name
+            )
             ri = RecipeIngredient(
                 recipe_id=db_recipe.id,
                 ingredient_id=ingredient.id,
                 quantity=ing_data.quantity,
                 unit=ing_data.unit,
                 notes=ing_data.notes,
-                sequence_order=ing_data.sequence_order if ing_data.sequence_order is not None else idx + 1,
+                sequence_order=ing_data.sequence_order
+                if ing_data.sequence_order is not None
+                else idx + 1,
             )
             session.add(ri)
 

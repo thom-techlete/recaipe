@@ -9,7 +9,6 @@ Usage in tests: mock this client entirely (no real API calls in CI).
 See docs/MISTRAL_INTEGRATION.md for prompt templates and patterns.
 """
 
-import json
 import logging
 
 logger = logging.getLogger(__name__)
@@ -54,9 +53,7 @@ class MistralRecipeExtractorClient:
             "Ingredient normalization is not implemented yet (Phase 6)"
         )
 
-    async def generate_meal_plan(
-        self, preferences: dict, recipes: list
-    ) -> dict:
+    async def generate_meal_plan(self, preferences: dict, recipes: list) -> dict:
         """Generate a 7-day meal plan based on user preferences."""
         raise NotImplementedError(
             "Meal plan generation is not implemented yet (Phase 8)"
