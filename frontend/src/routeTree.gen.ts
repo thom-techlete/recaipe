@@ -19,6 +19,7 @@ import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
 import { Route as LayoutRecipesRouteImport } from './routes/_layout/recipes'
 import { Route as LayoutItemsRouteImport } from './routes/_layout/items'
 import { Route as LayoutAdminRouteImport } from './routes/_layout/admin'
+import { Route as LayoutRecipesIndexRouteImport } from './routes/_layout/recipes/index'
 import { Route as LayoutRecipesAddFromUrlRouteImport } from './routes/_layout/recipes/add-from-url'
 import { Route as LayoutRecipesAddFromTextRouteImport } from './routes/_layout/recipes/add-from-text'
 import { Route as LayoutRecipesAddRouteImport } from './routes/_layout/recipes/add'
@@ -73,6 +74,11 @@ const LayoutAdminRoute = LayoutAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutRecipesIndexRoute = LayoutRecipesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => LayoutRecipesRoute,
+} as any)
 const LayoutRecipesAddFromUrlRoute = LayoutRecipesAddFromUrlRouteImport.update({
   id: '/add-from-url',
   path: '/add-from-url',
@@ -109,6 +115,7 @@ export interface FileRoutesByFullPath {
   '/recipes/add': typeof LayoutRecipesAddRoute
   '/recipes/add-from-text': typeof LayoutRecipesAddFromTextRoute
   '/recipes/add-from-url': typeof LayoutRecipesAddFromUrlRoute
+  '/recipes/': typeof LayoutRecipesIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -117,13 +124,13 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/admin': typeof LayoutAdminRoute
   '/items': typeof LayoutItemsRoute
-  '/recipes': typeof LayoutRecipesRouteWithChildren
   '/settings': typeof LayoutSettingsRoute
   '/': typeof LayoutIndexRoute
   '/recipes/$id': typeof LayoutRecipesIdRoute
   '/recipes/add': typeof LayoutRecipesAddRoute
   '/recipes/add-from-text': typeof LayoutRecipesAddFromTextRoute
   '/recipes/add-from-url': typeof LayoutRecipesAddFromUrlRoute
+  '/recipes': typeof LayoutRecipesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -141,6 +148,7 @@ export interface FileRoutesById {
   '/_layout/recipes/add': typeof LayoutRecipesAddRoute
   '/_layout/recipes/add-from-text': typeof LayoutRecipesAddFromTextRoute
   '/_layout/recipes/add-from-url': typeof LayoutRecipesAddFromUrlRoute
+  '/_layout/recipes/': typeof LayoutRecipesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -158,6 +166,7 @@ export interface FileRouteTypes {
     | '/recipes/add'
     | '/recipes/add-from-text'
     | '/recipes/add-from-url'
+    | '/recipes/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -166,13 +175,13 @@ export interface FileRouteTypes {
     | '/signup'
     | '/admin'
     | '/items'
-    | '/recipes'
     | '/settings'
     | '/'
     | '/recipes/$id'
     | '/recipes/add'
     | '/recipes/add-from-text'
     | '/recipes/add-from-url'
+    | '/recipes'
   id:
     | '__root__'
     | '/_layout'
@@ -189,6 +198,7 @@ export interface FileRouteTypes {
     | '/_layout/recipes/add'
     | '/_layout/recipes/add-from-text'
     | '/_layout/recipes/add-from-url'
+    | '/_layout/recipes/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -271,6 +281,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAdminRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/recipes/': {
+      id: '/_layout/recipes/'
+      path: '/'
+      fullPath: '/recipes/'
+      preLoaderRoute: typeof LayoutRecipesIndexRouteImport
+      parentRoute: typeof LayoutRecipesRoute
+    }
     '/_layout/recipes/add-from-url': {
       id: '/_layout/recipes/add-from-url'
       path: '/add-from-url'
@@ -307,6 +324,7 @@ interface LayoutRecipesRouteChildren {
   LayoutRecipesAddRoute: typeof LayoutRecipesAddRoute
   LayoutRecipesAddFromTextRoute: typeof LayoutRecipesAddFromTextRoute
   LayoutRecipesAddFromUrlRoute: typeof LayoutRecipesAddFromUrlRoute
+  LayoutRecipesIndexRoute: typeof LayoutRecipesIndexRoute
 }
 
 const LayoutRecipesRouteChildren: LayoutRecipesRouteChildren = {
@@ -314,6 +332,7 @@ const LayoutRecipesRouteChildren: LayoutRecipesRouteChildren = {
   LayoutRecipesAddRoute: LayoutRecipesAddRoute,
   LayoutRecipesAddFromTextRoute: LayoutRecipesAddFromTextRoute,
   LayoutRecipesAddFromUrlRoute: LayoutRecipesAddFromUrlRoute,
+  LayoutRecipesIndexRoute: LayoutRecipesIndexRoute,
 }
 
 const LayoutRecipesRouteWithChildren = LayoutRecipesRoute._addFileChildren(
