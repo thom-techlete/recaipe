@@ -19,8 +19,16 @@ from app.models import (
     RecipeUpdate,
     TextExtractionRequest,
     TextExtractionResponse,
+    URLExtractionRequest,
+    URLExtractionResponse,
 )
-from app.services import ExtractionValidationError, RecipeExtractionService
+from app.services import (
+    ExtractionValidationError,
+    RecipeExtractionService,
+    URLExtractionService,
+    URLFetchError,
+    URLValidationError,
+)
 
 router = APIRouter(prefix="/recipes", tags=["recipes"])
 
@@ -151,6 +159,62 @@ async def parse_text(
         recipe_public = _recipe_to_public(recipe)
 
     return TextExtractionResponse(extracted=extracted, recipe=recipe_public)
+
+
+@router.post("/parse/url", response_model=URLExtractionResponse)
+async def parse_url(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    body: URLExtractionRequest,
+) -> Any:
+    """Extract a recipe from a URL.
+
+    Tries schema.org JSON-LD structured data first, then falls back to
+    Mistral-based extraction from the page's visible text content.
+
+    When ``auto_save`` is ``True`` the extracted recipe is persisted
+    immediately and returned alongside the raw extraction result.
+    """
+    mistral_client = MistralRecipeExtractorClient(
+        api_key=settings.MISTRAL_API_KEY,
+        model=settings.MISTRAL_MODEL,
+    )
+    service = URLExtractionService(mistral_client)
+
+    try:
+        extracted = await service.extract_from_url(session=session, url=body.url)
+    except URLValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except URLFetchError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    except ExtractionValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"URL extraction failed: {exc}",
+        )
+
+    # Determine extraction method for the response
+    extraction_method = "jsonld" if extracted.get("source_url") else "mistral"
+    # source_url is always set by the service
+    source_url = extracted.get("source_url", body.url)
+
+    recipe_public: RecipePublic | None = None
+    if body.auto_save:
+        recipe_in = RecipeCreate(**extracted)
+        recipe = crud.create_recipe(
+            session=session, recipe_in=recipe_in, owner_id=current_user.id
+        )
+        recipe_public = _recipe_to_public(recipe)
+
+    return URLExtractionResponse(
+        extracted=extracted,
+        source_url=source_url,
+        extraction_method=extraction_method,
+        recipe=recipe_public,
+    )
 
 
 @router.get("/{id}", response_model=RecipePublic)

@@ -158,15 +158,52 @@ EXTRACTION INSTRUCTIONS:
    - Preserve the recipe's authenticity and intent
    - For ambiguous quantities, make reasonable assumptions based on typical recipe conventions"""
 
+# Optimized prompt for HTML-based recipe extraction (fallback when no JSON-LD found)
+HTML_EXTRACTION_PROMPT = """You are an expert recipe extraction assistant. You are given the visible text content extracted from a web page that contains a recipe. The page URL is provided for additional context.
 
-def _clean_json_response(content: str) -> dict:
-    """Strip markdown fences and parse JSON from an LLM response."""
-    text = content.strip()
-    if "```json" in text:
-        text = text.split("```json", 1)[1].split("```", 1)[0]
-    elif "```" in text:
-        text = text.split("```", 1)[1].split("```", 1)[0]
-    return json.loads(text.strip())
+SOURCE URL: {url}
+
+PAGE CONTENT:
+{text}
+
+EXTRACTION INSTRUCTIONS:
+
+1. IDENTIFY THE RECIPE:
+   - The page may contain ads, navigation, comments, and other non-recipe content
+   - Focus exclusively on the primary recipe content
+   - Ignore user comments, related recipe links, and promotional text
+
+2. TITLE & METADATA:
+   - Use the recipe's actual name as the title (not the page title or SEO heading)
+   - Infer cuisine type(s) from dish name, ingredients, or techniques
+   - Assess difficulty based on technique complexity and skill required
+   - Identify dietary attributes from ingredients (e.g., no meat → vegetarian)
+
+3. SERVINGS & TIME:
+   - Extract serving size (default to 4 if not mentioned)
+   - Separate preparation time from cooking time when both are specified
+   - If only total time is given, allocate reasonably between prep and cook
+   - Use null for times that are not specified
+
+4. INGREDIENTS:
+   - Extract EVERY ingredient, including garnishes and optional items
+   - Parse quantities as numbers (convert fractions: ½ → 0.5, ¼ → 0.25)
+   - Standardize units to metric when possible
+   - Preserve preparation notes (e.g., "finely chopped", "room temperature")
+   - Maintain the order ingredients appear in the recipe
+
+5. INSTRUCTIONS:
+   - Reconstruct clear, sequential steps from the page content
+   - Number steps starting from 1
+   - Each step should describe one distinct cooking action
+   - Extract timing information for individual steps when specified
+   - Preserve temperatures, techniques, and visual cues
+
+6. QUALITY GUIDELINES:
+   - Be thorough: capture all recipe details from the page
+   - Use null for information genuinely not present on the page
+   - Do not invent or hallucinate information not in the source text
+   - Maintain consistent ingredient naming"""
 
 
 class MistralRecipeExtractorClient:
@@ -211,11 +248,27 @@ class MistralRecipeExtractorClient:
         logger.info("Text extraction successful: %s", result.get("title", "N/A"))
         return result
 
-    async def extract_from_html(self, html: str, url: str) -> dict:
-        """Extract recipe from HTML content of a web page."""
-        raise NotImplementedError(
-            "HTML extraction via Mistral is not implemented yet (Phase 3)"
+    async def extract_from_html(self, html_text: str, url: str) -> dict:
+        """Extract recipe from stripped HTML text using Mistral.
+
+        *html_text* should already be converted to plain text (see
+        ``html_parser.html_to_text``).  The *url* is passed for context.
+
+        Uses Mistral's response_format for guaranteed JSON structure.
+        """
+        prompt = HTML_EXTRACTION_PROMPT.format(text=html_text, url=url)
+        client = self._get_client()
+        response = await client.chat.complete_async(
+            model=self.model,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.1,
+            max_tokens=4000,
+            response_format=RECIPE_EXTRACTION_SCHEMA,
         )
+        content = response.choices[0].message.content
+        result = json.loads(content)
+        logger.info("HTML extraction successful: %s", result.get("title", "N/A"))
+        return result
 
     async def extract_from_image(
         self, image_base64: str, image_type: str = "jpeg"

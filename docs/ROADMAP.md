@@ -1145,12 +1145,12 @@ localhost:3000 {
 - [ ] 🔴 Documentation (Recipe Extraction)
 
 #### Phase 3: URL Parser
-- [ ] 🔴 UrlRecipeExtractor class
-- [ ] 🔴 JSON-LD detection
-- [ ] 🔴 HTML parsing
-- [ ] 🔴 Parse/url endpoint
+- [x] 🟢 UrlRecipeExtractor class
+- [x] 🟢 JSON-LD detection
+- [x] 🟢 HTML parsing
+- [x] 🟢 Parse/url endpoint
 - [ ] 🔴 Frontend URL extraction UI
-- [ ] 🔴 Error handling for network issues
+- [x] 🟢 Error handling for network issues
 
 #### Phase 4: YouTube Parser
 - [ ] 🔴 YoutubeRecipeExtractor class

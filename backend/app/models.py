@@ -385,6 +385,27 @@ class TextExtractionResponse(SQLModel):
     recipe: RecipePublic | None = None  # populated when auto_save=True
 
 
+# ---------------------------------------------------------------------------
+# URL extraction request / response
+# ---------------------------------------------------------------------------
+
+
+class URLExtractionRequest(SQLModel):
+    """Body for POST /recipes/parse/url."""
+
+    url: str = Field(min_length=10, max_length=2048)
+    auto_save: bool = False
+
+
+class URLExtractionResponse(SQLModel):
+    """Response for POST /recipes/parse/url."""
+
+    extracted: dict
+    source_url: str
+    extraction_method: str  # "jsonld" or "mistral"
+    recipe: RecipePublic | None = None
+
+
 # Generic message
 class Message(SQLModel):
     message: str

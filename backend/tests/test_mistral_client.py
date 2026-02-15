@@ -2,31 +2,13 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.core.mistral_client import (
-    MistralRecipeExtractorClient,
-    _clean_json_response,
-)
+from app.core.mistral_client import MistralRecipeExtractorClient
 
 
 def test_mistral_client_init() -> None:
     client = MistralRecipeExtractorClient(api_key="test-key", model="mistral-medium")
     assert client.api_key == "test-key"
     assert client.model == "mistral-medium"
-
-
-def test_clean_json_response_plain() -> None:
-    raw = '{"title": "Soup"}'
-    assert _clean_json_response(raw) == {"title": "Soup"}
-
-
-def test_clean_json_response_with_markdown_fences() -> None:
-    raw = '```json\n{"title": "Soup"}\n```'
-    assert _clean_json_response(raw) == {"title": "Soup"}
-
-
-def test_clean_json_response_with_generic_fences() -> None:
-    raw = '```\n{"title": "Soup"}\n```'
-    assert _clean_json_response(raw) == {"title": "Soup"}
 
 
 @pytest.mark.anyio
@@ -57,10 +39,34 @@ async def test_extract_from_text_calls_mistral() -> None:
 
 
 @pytest.mark.anyio
-async def test_extract_from_html_not_implemented() -> None:
+async def test_extract_from_html_calls_mistral() -> None:
+    """extract_from_html should call Mistral with response_format and URL context."""
     client = MistralRecipeExtractorClient(api_key="test-key")
-    with pytest.raises(NotImplementedError, match="Phase 3"):
-        await client.extract_from_html("<html></html>", "http://example.com")
+
+    mock_response = MagicMock()
+    mock_response.choices = [
+        MagicMock(
+            message=MagicMock(
+                content='{"title": "Web Recipe", "ingredients": [], "instructions": []}'
+            )
+        )
+    ]
+    mock_mistral = MagicMock()
+    mock_mistral.chat.complete_async = AsyncMock(return_value=mock_response)
+    client._client = mock_mistral
+
+    result = await client.extract_from_html(
+        "Some page text", "https://example.com/recipe"
+    )
+    assert result["title"] == "Web Recipe"
+
+    call_kwargs = mock_mistral.chat.complete_async.call_args.kwargs
+    assert "response_format" in call_kwargs
+    assert call_kwargs["response_format"]["type"] == "json_schema"
+    # Verify URL is in the prompt
+    prompt = mock_mistral.chat.complete_async.call_args.kwargs["messages"][0]["content"]
+    assert "https://example.com/recipe" in prompt
+    mock_mistral.chat.complete_async.assert_awaited_once()
 
 
 @pytest.mark.anyio
