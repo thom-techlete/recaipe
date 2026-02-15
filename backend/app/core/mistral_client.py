@@ -15,45 +15,148 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# Text-extraction prompt template used in Phase 2
-TEXT_EXTRACTION_PROMPT = """You are a recipe extraction expert. Extract recipe information from the following text:
+# JSON schema for structured recipe extraction output
+RECIPE_EXTRACTION_SCHEMA = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "RecipeExtraction",
+        "description": "Structured recipe data extracted from text",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "title": {
+                    "type": "string",
+                    "description": "The name of the recipe",
+                },
+                "description": {
+                    "type": ["string", "null"],
+                    "description": "Brief description of the recipe",
+                },
+                "servings": {
+                    "type": ["integer", "null"],
+                    "description": "Number of servings (default 4 if not specified)",
+                },
+                "preparation_time_minutes": {
+                    "type": ["integer", "null"],
+                    "description": "Preparation time in minutes (0 if not specified)",
+                },
+                "cooking_time_minutes": {
+                    "type": ["integer", "null"],
+                    "description": "Cooking time in minutes (0 if not specified)",
+                },
+                "difficulty_level": {
+                    "type": ["string", "null"],
+                    "enum": ["easy", "medium", "hard", None],
+                    "description": "Recipe difficulty level",
+                },
+                "cuisine_tags": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Cuisine types (e.g., italian, mexican, asian)",
+                },
+                "dietary_tags": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Dietary attributes (e.g., vegetarian, vegan, gluten-free)",
+                },
+                "ingredients": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "properties": {
+                            "ingredient_name": {
+                                "type": "string",
+                                "description": "Name of the ingredient (e.g., 'olive oil')",
+                            },
+                            "quantity": {
+                                "type": ["number", "null"],
+                                "description": "Quantity of ingredient",
+                            },
+                            "unit": {
+                                "type": ["string", "null"],
+                                "description": "Unit of measurement (e.g., 'ml', 'cup', 'g', 'pieces')",
+                            },
+                            "notes": {
+                                "type": ["string", "null"],
+                                "description": "Preparation notes or special instructions",
+                            },
+                        },
+                        "required": ["ingredient_name"],
+                    },
+                    "description": "List of recipe ingredients with quantities",
+                },
+                "instructions": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "properties": {
+                            "step_number": {
+                                "type": "integer",
+                                "description": "Sequential step number (1-indexed)",
+                            },
+                            "instruction_text": {
+                                "type": "string",
+                                "description": "Detailed instruction for this step",
+                            },
+                            "duration_minutes": {
+                                "type": ["integer", "null"],
+                                "description": "Time required for this step in minutes (0 if not specified)",
+                            },
+                        },
+                        "required": ["step_number", "instruction_text"],
+                    },
+                    "description": "List of cooking instructions in sequential order",
+                },
+            },
+            "required": ["title", "ingredients", "instructions"],
+        },
+    },
+}
+
+# Optimized prompt for text-based recipe extraction
+TEXT_EXTRACTION_PROMPT = """You are an expert recipe extraction assistant. Your task is to analyze the provided text and extract all recipe information with high accuracy and completeness.
 
 RECIPE TEXT:
 {text}
 
-Extract and return ONLY valid JSON (no markdown, no code blocks) with this exact structure:
-{{
-  "title": "string (recipe name)",
-  "description": "string (optional brief description)",
-  "servings": number (servings, default 4 if not specified),
-  "preparation_time_minutes": number (prep time, default 0 if not specified),
-  "cooking_time_minutes": number (cook time, default 0 if not specified),
-  "difficulty_level": "easy|medium|hard",
-  "cuisine_tags": ["string"] (e.g., ["italian", "mediterranean"]),
-  "dietary_tags": ["string"] (e.g., ["vegetarian", "gluten-free"]),
-  "ingredients": [
-    {{
-      "ingredient_name": "string (e.g., 'olive oil')",
-      "quantity": number,
-      "unit": "string (e.g., 'ml', 'cup', 'g', 'pieces')",
-      "notes": "string (optional preparation notes)"
-    }}
-  ],
-  "instructions": [
-    {{
-      "step_number": number (1-indexed),
-      "instruction_text": "string (instruction text)",
-      "duration_minutes": number (optional, 0 if not specified)
-    }}
-  ]
-}}
+EXTRACTION INSTRUCTIONS:
 
-Rules:
-- Extract ALL ingredients even if quantities/units are unclear
-- Use standard metric units when possible
-- If a value is unknown, use reasonable defaults
-- Ensure the JSON is valid and parseable
-- Do not include any text before or after the JSON"""
+1. TITLE & METADATA:
+   - Extract the recipe name as the title
+   - Identify the cuisine type(s) from context or dish name (e.g., "Pasta Carbonara" → italian)
+   - Determine difficulty level based on technique complexity and number of steps
+   - Note any dietary attributes (vegetarian, vegan, gluten-free, dairy-free, etc.)
+
+2. SERVINGS & TIME:
+   - Extract serving size (default to 4 if not mentioned)
+   - Separate preparation time from cooking time when both are specified
+   - If only total time is given, allocate reasonably between prep and cook time
+   - Use 0 for times that are not specified or unclear
+
+3. INGREDIENTS:
+   - Extract EVERY ingredient mentioned, including garnishes and optional items
+   - Parse quantities as numbers (convert fractions: 1/2 → 0.5, 1/4 → 0.25)
+   - Standardize units to metric when possible (cups → ml, oz → g)
+   - Preserve preparation notes (e.g., "diced", "room temperature", "fresh")
+   - List ingredients in the order they appear in the source text
+
+4. INSTRUCTIONS:
+   - Break down the recipe into clear, sequential steps
+   - Number steps starting from 1
+   - Each step should describe one distinct cooking action or phase
+   - Extract timing information for individual steps when specified
+   - Preserve important details like temperatures, techniques, and visual cues
+
+5. QUALITY GUIDELINES:
+   - Be thorough: extract all details, even if some values are uncertain
+   - Use null for truly missing information rather than inventing values
+   - Maintain consistency in terminology (e.g., always use "olive oil" not "oil, olive")
+   - Preserve the recipe's authenticity and intent
+   - For ambiguous quantities, make reasonable assumptions based on typical recipe conventions"""
 
 
 def _clean_json_response(content: str) -> dict:
@@ -92,6 +195,7 @@ class MistralRecipeExtractorClient:
         """Extract structured recipe data from plain text.
 
         Returns a dict matching the RecipeCreate schema.
+        Uses Mistral's response_format for guaranteed JSON structure.
         """
         prompt = TEXT_EXTRACTION_PROMPT.format(text=text)
         client = self._get_client()
@@ -100,9 +204,10 @@ class MistralRecipeExtractorClient:
             messages=[{"role": "user", "content": prompt}],
             temperature=0.1,
             max_tokens=4000,
+            response_format=RECIPE_EXTRACTION_SCHEMA,
         )
         content = response.choices[0].message.content
-        result = _clean_json_response(content)
+        result = json.loads(content)
         logger.info("Text extraction successful: %s", result.get("title", "N/A"))
         return result
 

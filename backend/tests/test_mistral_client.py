@@ -31,7 +31,7 @@ def test_clean_json_response_with_generic_fences() -> None:
 
 @pytest.mark.anyio
 async def test_extract_from_text_calls_mistral() -> None:
-    """extract_from_text should call the Mistral chat API and parse the result."""
+    """extract_from_text should call the Mistral chat API with response_format."""
     client = MistralRecipeExtractorClient(api_key="test-key")
 
     mock_response = MagicMock()
@@ -48,6 +48,11 @@ async def test_extract_from_text_calls_mistral() -> None:
 
     result = await client.extract_from_text("Make a sandwich")
     assert result["title"] == "Test"
+
+    # Verify response_format was passed
+    call_kwargs = mock_mistral.chat.complete_async.call_args.kwargs
+    assert "response_format" in call_kwargs
+    assert call_kwargs["response_format"]["type"] == "json_schema"
     mock_mistral.chat.complete_async.assert_awaited_once()
 
 
