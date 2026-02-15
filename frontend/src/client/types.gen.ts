@@ -148,6 +148,24 @@ export type RecipeUpdate = {
     instructions?: (Array<RecipeInstructionCreate> | null);
 };
 
+/**
+ * Body for POST /recipes/parse/text.
+ */
+export type TextExtractionRequest = {
+    text: string;
+    auto_save?: boolean;
+};
+
+/**
+ * Response for POST /recipes/parse/text.
+ */
+export type TextExtractionResponse = {
+    extracted: {
+        [key: string]: unknown;
+    };
+    recipe?: (RecipePublic | null);
+};
+
 export type Token = {
     access_token: string;
     token_type?: string;
@@ -156,6 +174,26 @@ export type Token = {
 export type UpdatePassword = {
     current_password: string;
     new_password: string;
+};
+
+/**
+ * Body for POST /recipes/parse/url.
+ */
+export type URLExtractionRequest = {
+    url: string;
+    auto_save?: boolean;
+};
+
+/**
+ * Response for POST /recipes/parse/url.
+ */
+export type URLExtractionResponse = {
+    extracted: {
+        [key: string]: unknown;
+    };
+    source_url: string;
+    extraction_method: string;
+    recipe?: (RecipePublic | null);
 };
 
 export type UserCreate = {
@@ -293,6 +331,18 @@ export type RecipesSearchRecipesData = {
 };
 
 export type RecipesSearchRecipesResponse = (RecipesPublic);
+
+export type RecipesParseTextData = {
+    requestBody: TextExtractionRequest;
+};
+
+export type RecipesParseTextResponse = (TextExtractionResponse);
+
+export type RecipesParseUrlData = {
+    requestBody: URLExtractionRequest;
+};
+
+export type RecipesParseUrlResponse = (URLExtractionResponse);
 
 export type RecipesReadRecipeData = {
     id: string;

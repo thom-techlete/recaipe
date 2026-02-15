@@ -1,4 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table"
+import { Link } from "@tanstack/react-router"
 import { Clock, Star, Users } from "lucide-react"
 
 import type { RecipePublic } from "@/client"
@@ -12,7 +13,13 @@ export const columns: ColumnDef<RecipePublic>[] = [
     header: "Title",
     cell: ({ row }) => (
       <div className="flex flex-col gap-0.5">
-        <span className="font-medium">{row.original.title}</span>
+        <Link
+          to="/recipes/$id"
+          params={{ id: row.original.id }}
+          className="font-medium hover:text-primary hover:underline underline-offset-4 transition-colors"
+        >
+          {row.original.title}
+        </Link>
         {row.original.cuisine_tags && row.original.cuisine_tags.length > 0 && (
           <div className="flex gap-1">
             {row.original.cuisine_tags.map((tag) => (

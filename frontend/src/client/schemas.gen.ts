@@ -1034,6 +1034,50 @@ export const RecipesPublicSchema = {
     title: 'RecipesPublic'
 } as const;
 
+export const TextExtractionRequestSchema = {
+    properties: {
+        text: {
+            type: 'string',
+            maxLength: 50000,
+            minLength: 10,
+            title: 'Text'
+        },
+        auto_save: {
+            type: 'boolean',
+            title: 'Auto Save',
+            default: false
+        }
+    },
+    type: 'object',
+    required: ['text'],
+    title: 'TextExtractionRequest',
+    description: 'Body for POST /recipes/parse/text.'
+} as const;
+
+export const TextExtractionResponseSchema = {
+    properties: {
+        extracted: {
+            additionalProperties: true,
+            type: 'object',
+            title: 'Extracted'
+        },
+        recipe: {
+            anyOf: [
+                {
+                    '$ref': '#/components/schemas/RecipePublic'
+                },
+                {
+                    type: 'null'
+                }
+            ]
+        }
+    },
+    type: 'object',
+    required: ['extracted'],
+    title: 'TextExtractionResponse',
+    description: 'Response for POST /recipes/parse/text.'
+} as const;
+
 export const TokenSchema = {
     properties: {
         access_token: {
@@ -1049,6 +1093,58 @@ export const TokenSchema = {
     type: 'object',
     required: ['access_token'],
     title: 'Token'
+} as const;
+
+export const URLExtractionRequestSchema = {
+    properties: {
+        url: {
+            type: 'string',
+            maxLength: 2048,
+            minLength: 10,
+            title: 'Url'
+        },
+        auto_save: {
+            type: 'boolean',
+            title: 'Auto Save',
+            default: false
+        }
+    },
+    type: 'object',
+    required: ['url'],
+    title: 'URLExtractionRequest',
+    description: 'Body for POST /recipes/parse/url.'
+} as const;
+
+export const URLExtractionResponseSchema = {
+    properties: {
+        extracted: {
+            additionalProperties: true,
+            type: 'object',
+            title: 'Extracted'
+        },
+        source_url: {
+            type: 'string',
+            title: 'Source Url'
+        },
+        extraction_method: {
+            type: 'string',
+            title: 'Extraction Method'
+        },
+        recipe: {
+            anyOf: [
+                {
+                    '$ref': '#/components/schemas/RecipePublic'
+                },
+                {
+                    type: 'null'
+                }
+            ]
+        }
+    },
+    type: 'object',
+    required: ['extracted', 'source_url', 'extraction_method'],
+    title: 'URLExtractionResponse',
+    description: 'Response for POST /recipes/parse/url.'
 } as const;
 
 export const UpdatePasswordSchema = {

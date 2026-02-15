@@ -1,13 +1,13 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
-import { createFileRoute } from "@tanstack/react-router"
-import { Search } from "lucide-react"
+import { createFileRoute, Link } from "@tanstack/react-router"
+import { BookOpen, Plus } from "lucide-react"
 import { Suspense } from "react"
 
 import { RecipesService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
 import PendingRecipes from "@/components/Pending/PendingRecipes"
-import AddRecipe from "@/components/Recipes/AddRecipe"
 import { columns } from "@/components/Recipes/columns"
+import { Button } from "@/components/ui/button"
 
 function getRecipesQueryOptions() {
   return {
@@ -34,14 +34,20 @@ function RecipesTableContent() {
     return (
       <div className="flex flex-col items-center justify-center text-center py-12">
         <div className="rounded-full bg-muted p-4 mb-4">
-          <Search className="h-8 w-8 text-muted-foreground" />
+          <BookOpen className="h-8 w-8 text-muted-foreground" />
         </div>
         <h3 className="text-lg font-semibold">
           You don't have any recipes yet
         </h3>
-        <p className="text-muted-foreground">
-          Add a new recipe to get started
+        <p className="text-muted-foreground mb-4">
+          Add your first recipe to get started
         </p>
+        <Button asChild>
+          <Link to="/recipes/add">
+            <Plus className="mr-2" />
+            Add Recipe
+          </Link>
+        </Button>
       </div>
     )
   }
@@ -67,7 +73,12 @@ function Recipes() {
             Create and manage your recipes
           </p>
         </div>
-        <AddRecipe />
+        <Button asChild>
+          <Link to="/recipes/add">
+            <Plus className="mr-2" />
+            Add Recipe
+          </Link>
+        </Button>
       </div>
       <RecipesTable />
     </div>
